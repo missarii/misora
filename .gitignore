@@ -11,4 +11,5 @@ frontend/node_modules/
 
 # OS
 .DS_Store
-*.logMap-Planner/
+*.log
+Map-Planner/
