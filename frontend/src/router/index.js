@@ -5,6 +5,7 @@ import WeekBoard from '../views/WeekBoard.vue'
 import AllTasks from '../views/AllTasks.vue'
 import Projects from '../views/Projects.vue'
 import ProjectDetail from '../views/ProjectDetail.vue'
+import MapPlanner from '../views/MapPlanner.vue'
 
 const routes = [
   { path: '/', name: 'dashboard', component: Dashboard },
@@ -13,6 +14,7 @@ const routes = [
   { path: '/all', name: 'all', component: AllTasks },
   { path: '/projects', name: 'projects', component: Projects },
   { path: '/projects/:id', name: 'project-detail', component: ProjectDetail },
+  { path: '/map-planner', name: 'map-planner', component: MapPlanner },
 ]
 
 const router = createRouter({
