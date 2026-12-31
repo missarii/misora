@@ -1,7 +1,7 @@
-# Missari's Work — Daily Task Board
+# MISORA — Intelligent Work Scheduler
 
 <p align="center">
-  <img src="frontend/logo.png" alt="Missari's Work logo" width="140" style="border-radius:28px; box-shadow:0 12px 40px rgba(0,0,0,0.35);" />
+  <img src="frontend/logo.png" alt="MISORA logo" width="140" style="border-radius:28px; box-shadow:0 12px 40px rgba(0,0,0,0.35);" />
 </p>
 
 <p align="center">

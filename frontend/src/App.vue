@@ -10,7 +10,7 @@
         <div class="logo-mark" style="background:transparent;box-shadow:none;animation:none;padding:0;overflow:hidden">
           <img src="/logo.png" alt="logo" style="width:100%;height:100%;object-fit:contain" />
         </div>
-        <div><h1>Missari's Work</h1><span>Task Flow</span></div>
+        <div><h1>MISORA</h1><span>Intelligent Work Scheduler</span></div>
       </div>
       <nav class="nav">
         <router-link class="nav-item" to="/" active-class="active" exact-active-class="active">
