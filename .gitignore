@@ -1,0 +1,14 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+tasks.db
+uploads/
+server.log
+
+# Node
+frontend/node_modules/
+
+# OS
+.DS_Store
+*.log
