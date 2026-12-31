@@ -519,6 +519,7 @@ def mp_save_map(project_id):
 
 
 @app.route("/map-planner", defaults={"path": ""})
+@app.route("/map-planner/", defaults={"path": ""})
 @app.route("/map-planner/<path:path>")
 def serve_map_planner(path):
     base = os.path.join(ROOT, "map-planner-dist")
