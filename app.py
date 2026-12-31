@@ -68,6 +68,22 @@ def init_db():
             FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE
         )"""
     )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS mp_projects (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            description TEXT,
+            created_at TEXT NOT NULL
+        )"""
+    )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS mp_map_elements (
+            project_id TEXT PRIMARY KEY,
+            nodes TEXT,
+            links TEXT,
+            FOREIGN KEY(project_id) REFERENCES mp_projects(id) ON DELETE CASCADE
+        )"""
+    )
     # migrate old single voice_path into voices table
     for r in conn.execute("SELECT id, voice_path, created_at FROM tasks WHERE voice_path IS NOT NULL").fetchall():
         exists = conn.execute("SELECT 1 FROM voices WHERE file_path=?", (r["voice_path"],)).fetchone()
@@ -420,6 +436,98 @@ def delete_project_entry(entry_id):
     conn.commit()
     conn.close()
     return "", 204
+
+
+# ---------- map planner (ported from Koa) ----------
+@app.route("/api/map/projects", methods=["GET"])
+def mp_list_projects():
+    conn = get_db()
+    rows = conn.execute("SELECT * FROM mp_projects ORDER BY created_at DESC").fetchall()
+    conn.close()
+    return jsonify([{"id": r["id"], "title": r["title"], "description": r["description"], "created_at": r["created_at"]} for r in rows])
+
+
+@app.route("/api/map/projects", methods=["POST"])
+def mp_create_project():
+    data = request.get_json(force=True) or {}
+    title = (data.get("title") or "").strip()
+    if not title:
+        return jsonify({"error": "Project title is required"}), 400
+    description = data.get("description") or ""
+    pid = uuid.uuid4().hex
+    now = datetime.now()
+    conn = get_db()
+    conn.execute("INSERT INTO mp_projects (id, title, description, created_at) VALUES (?,?,?,?)",
+                 (pid, title, description, now.isoformat()))
+    conn.execute("INSERT INTO mp_map_elements (project_id, nodes, links) VALUES (?,?,?)", (pid, "[]", "[]"))
+    conn.commit()
+    conn.close()
+    return jsonify({"id": pid, "title": title, "description": description}), 201
+
+
+@app.route("/api/map/projects/<project_id>", methods=["DELETE"])
+def mp_delete_project(project_id):
+    conn = get_db()
+    cur = conn.execute("DELETE FROM mp_projects WHERE id=?", (project_id,))
+    conn.commit()
+    conn.close()
+    if cur.rowcount == 0:
+        return jsonify({"error": "Project not found"}), 404
+    return jsonify({"message": "Project deleted successfully", "id": project_id})
+
+
+@app.route("/api/map/projects/<project_id>/map", methods=["GET"])
+def mp_get_map(project_id):
+    conn = get_db()
+    project = conn.execute("SELECT * FROM mp_projects WHERE id=?", (project_id,)).fetchone()
+    if not project:
+        conn.close()
+        return jsonify({"error": "Project not found"}), 404
+    row = conn.execute("SELECT nodes, links FROM mp_map_elements WHERE project_id=?", (project_id,)).fetchone()
+    if not row:
+        conn.execute("INSERT INTO mp_map_elements (project_id, nodes, links) VALUES (?,?,?)", (project_id, "[]", "[]"))
+        conn.commit()
+        row = {"nodes": "[]", "links": "[]"}
+    conn.close()
+    return jsonify({
+        "project": {"id": project["id"], "title": project["title"], "description": project["description"], "created_at": project["created_at"]},
+        "nodes": json.loads(row["nodes"] or "[]"),
+        "links": json.loads(row["links"] or "[]"),
+    })
+
+
+@app.route("/api/map/projects/<project_id>/map", methods=["POST"])
+def mp_save_map(project_id):
+    data = request.get_json(force=True) or {}
+    nodes = data.get("nodes")
+    links = data.get("links")
+    if nodes is None or links is None:
+        return jsonify({"error": "Both nodes and links fields are required"}), 400
+    conn = get_db()
+    if not conn.execute("SELECT 1 FROM mp_projects WHERE id=?", (project_id,)).fetchone():
+        conn.close()
+        return jsonify({"error": "Project not found"}), 404
+    conn.execute(
+        """INSERT INTO mp_map_elements (project_id, nodes, links)
+           VALUES (?,?,?)
+           ON CONFLICT(project_id) DO UPDATE SET nodes=excluded.nodes, links=excluded.links""",
+        (project_id, json.dumps(nodes), json.dumps(links)),
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({"message": "Project map saved successfully"})
+
+
+@app.route("/map-planner", defaults={"path": ""})
+@app.route("/map-planner/<path:path>")
+def serve_map_planner(path):
+    base = os.path.join(ROOT, "map-planner-dist")
+    if path and os.path.isfile(os.path.join(base, path)):
+        return send_from_directory(base, path)
+    index = os.path.join(base, "index.html")
+    if os.path.exists(index):
+        return send_from_directory(base, "index.html")
+    return ("Map Planner not built.", 503)
 
 
 @app.route("/", defaults={"path": ""})
