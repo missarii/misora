@@ -1,5 +1,9 @@
 # Missari's Work — Daily Task Board
 
+<p align="center">
+  <img src="frontend/logo.png" alt="Missari's Work logo" width="120" />
+</p>
+
 A monolithic to-do and project journal app. The backend is Python Flask with SQLite. The frontend is Vue.js. Everything runs on one server at `http://localhost:5000`.
 
 ## Features
