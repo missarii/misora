@@ -20,21 +20,25 @@
     </div>
 
     <div v-else style="position:fixed;inset:0;z-index:9999;background:#07070f;padding:8px;display:flex;flex-direction:column">
-      <div style="display:flex;justify-content:flex-end;margin-bottom:6px">
-        <button class="btn-add" @click="fullscreen = false">Exit full screen</button>
-      </div>
       <iframe src="/map-planner/" style="flex:1;width:100%;border:1px solid var(--stroke);border-radius:12px;background:#0b0f19" title="Map Planner"></iframe>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 const fullscreen = ref(false)
 const projects = ref([])
 async function load() {
   const res = await fetch('/api/map/projects')
   projects.value = await res.json()
 }
-onMounted(load)
+function onKey(e) {
+  if (e.key === 'Escape') fullscreen.value = false
+}
+onMounted(() => {
+  load()
+  window.addEventListener('keydown', onKey)
+})
+onUnmounted(() => window.removeEventListener('keydown', onKey))
 </script>
