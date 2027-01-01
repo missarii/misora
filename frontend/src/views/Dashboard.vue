@@ -95,6 +95,12 @@ function initHero3D() {
     const knot2 = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x22d3ee, wireframe: true, transparent: true, opacity: 0.35 }))
     knot2.position.set(-4.6, 0, -2)
     scene.add(knot2)
+    const knot3 = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 1), new THREE.MeshBasicMaterial({ color: 0xf472b6, wireframe: true, transparent: true, opacity: 0.45 }))
+    knot3.position.set(0, 3.5, -1.5)
+    scene.add(knot3)
+    const knot4 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), new THREE.MeshBasicMaterial({ color: 0x34d399, wireframe: true, transparent: true, opacity: 0.4 }))
+    knot4.position.set(-2.5, -2.8, 1.5)
+    scene.add(knot4)
     const geo = new THREE.BufferGeometry()
     const N = 260
     const pos = new Float32Array(N * 3)
@@ -106,6 +112,8 @@ function initHero3D() {
     ;(function loop(t) {
       knot.rotation.x = t * 0.00022; knot.rotation.y = t * 0.0003
       knot2.rotation.x = -t * 0.00025; knot2.rotation.y = t * 0.00018
+      knot3.rotation.x = t * 0.0003; knot3.rotation.z = t * 0.0002
+      knot4.rotation.y = -t * 0.00028; knot4.rotation.x = t * 0.00015
       scene.rotation.y += (mx * 0.4 - scene.rotation.y) * 0.04
       scene.rotation.x += (my * 0.3 - scene.rotation.x) * 0.04
       renderer.render(scene, cam)

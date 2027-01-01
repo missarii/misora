@@ -45,6 +45,30 @@ body{background:var(--bg);color:var(--txt);overflow:hidden}
 .collapse-btn svg{width:16px;height:16px;transition:transform .35s}
 .sidebar.collapsed .collapse-btn svg{transform:rotate(180deg)}
 .sidebar.collapsed .nav-item span,.sidebar.collapsed .logo div,.sidebar.collapsed .side-footer div{display:none}
+
+/* ---------- recording animation ---------- */
+.recording-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.recording-bar {
+  width: 8px;
+  height: 16px;
+  background: var(--cyan);
+  border-radius: 2px;
+  animation: barBounce 0.5s ease-in-out infinite;
+}
+
+.recording-bar:nth-child(2) { animation-delay: 0.1s; }
+.recording-bar:nth-child(3) { animation-delay: 0.2s; }
+.recording-bar:nth-child(4) { animation-delay: 0.3s; }
+
+@keyframes barBounce {
+  0%, 80%, 100% { transform: scaleY(0.4); }
+  40% { transform: scaleY(1); }
+}
 .sidebar.collapsed .nav-item{justify-content:center}
 .sidebar.collapsed .side-footer{justify-content:center;padding:8px}
 

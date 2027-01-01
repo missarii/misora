@@ -20,8 +20,12 @@
         </div>
         <div v-if="t.voices && t.voices.length" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
           <span v-for="v in t.voices" :key="v.id || v.url" style="display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.05);border:1px solid var(--stroke);border-radius:8px;padding:2px 8px;font-size:11px">
-            <button style="background:none;border:none;color:var(--cyan);cursor:pointer;font-size:11px" @click="playVoice(v, t)">{{ activeVoiceUrl === v.url ? 'Stop' : 'Play' }}</button>
-            <button style="background:none;border:none;color:var(--red);cursor:pointer;font-size:11px" @click="removeVoiceNote(v, t)">Delete</button>
+            <button class="icon-btn play" title="Play" @click="playVoice(v, t)" style="padding:4px">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5,3 19,12 5,21"/></svg>
+            </button>
+            <button class="icon-btn del" title="Delete" @click="removeVoiceNote(v, t)" style="padding:4px">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
           </span>
         </div>
         <div v-if="activeVoiceTask === t.id && activeVoiceUrl" style="margin-top:8px">

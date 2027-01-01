@@ -212,7 +212,7 @@ window.__showToast = showToast
 
 function updateClock() {
   const n = new Date()
-  clock.value = n.toLocaleTimeString('en-GB')
+  clock.value = n.toLocaleTimeString('en-US', { hour12: true, hour: '2-digit', minute: '2-digit', second: '2-digit' })
   dateLine.value = n.toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 }
 
