@@ -47,10 +47,15 @@ def init_db():
             id TEXT PRIMARY KEY,
             task_id TEXT NOT NULL,
             file_path TEXT NOT NULL,
+            description TEXT,
             created_at TEXT NOT NULL,
             FOREIGN KEY(task_id) REFERENCES tasks(id) ON DELETE CASCADE
         )"""
     )
+    # migrate: add description column if missing
+    voice_cols = [r[1] for r in conn.execute("PRAGMA table_info(voices)").fetchall()]
+    if "description" not in voice_cols:
+        conn.execute("ALTER TABLE voices ADD COLUMN description TEXT")
     conn.execute(
         """CREATE TABLE IF NOT EXISTS projects (
             id TEXT PRIMARY KEY,
@@ -65,10 +70,15 @@ def init_db():
             kind TEXT NOT NULL,
             content TEXT,
             file_path TEXT,
+            description TEXT,
             created_at TEXT NOT NULL,
             FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE
         )"""
     )
+    # migrate: add description column if missing
+    pe_cols = [r[1] for r in conn.execute("PRAGMA table_info(project_entries)").fetchall()]
+    if "description" not in pe_cols:
+        conn.execute("ALTER TABLE project_entries ADD COLUMN description TEXT")
     conn.execute(
         """CREATE TABLE IF NOT EXISTS mp_projects (
             id TEXT PRIMARY KEY,
@@ -97,7 +107,7 @@ def init_db():
 
 def voices_for(task_id, conn):
     rows = conn.execute("SELECT * FROM voices WHERE task_id=? ORDER BY created_at", (task_id,)).fetchall()
-    return [{"id": r["id"], "url": "/" + r["file_path"]} for r in rows]
+    return [{"id": r["id"], "url": "/" + r["file_path"], "description": r["description"]} for r in rows]
 
 def row_to_task(row, conn=None):
     v = []
@@ -262,11 +272,14 @@ def add_voice(task_id):
     with open(os.path.join(ROOT, rel), "wb") as fh:
         fh.write(raw)
     now = datetime.now()
-    conn.execute("INSERT INTO voices (id, task_id, file_path, created_at) VALUES (?,?,?,?)",
-                 (vid, task_id, rel, now.isoformat()))
+    desc = data.get("description")
+    if isinstance(desc, str):
+        desc = desc.strip() or None
+    conn.execute("INSERT INTO voices (id, task_id, file_path, description, created_at) VALUES (?,?,?,?,?)",
+                 (vid, task_id, rel, desc, now.isoformat()))
     conn.commit()
     conn.close()
-    return jsonify({"id": vid, "url": "/" + rel, "created_at": now.isoformat()}), 201
+    return jsonify({"id": vid, "url": "/" + rel, "description": desc, "created_at": now.isoformat()}), 201
 
 
 @app.route("/api/voices/<voice_id>", methods=["DELETE"])
@@ -284,6 +297,19 @@ def delete_voice(voice_id):
     conn.commit()
     conn.close()
     return "", 204
+
+
+@app.route("/api/voices/<voice_id>", methods=["PUT"])
+def update_voice(voice_id):
+    data = request.get_json(force=True) or {}
+    description = data.get("description")
+    if isinstance(description, str):
+        description = description.strip() or None
+    conn = get_db()
+    conn.execute("UPDATE voices SET description=? WHERE id=?", (description, voice_id))
+    conn.commit()
+    conn.close()
+    return jsonify({"id": voice_id, "description": description}), 200
 
 
 @app.route("/uploads/<path:filename>")
@@ -358,11 +384,13 @@ def list_project_entries(project_id):
     conn.close()
     out = []
     for r in rows:
-        e = {"id": r["id"], "kind": r["kind"], "created_at": r["created_at"]}
+        e = {"id": r["id"], "kind": r["kind"], "created_at": r["created_at"], "description": r["description"]}
         if r["kind"] == "text":
             e["content"] = r["content"]
         else:
             e["url"] = "/" + r["file_path"] if r["file_path"] else None
+            if r["content"]:
+                e["content"] = r["content"]
         out.append(e)
     return jsonify(out)
 
@@ -417,11 +445,21 @@ def add_project_voice(project_id):
     with open(os.path.join(ROOT, rel), "wb") as fh:
         fh.write(raw)
     now = datetime.now()
-    conn.execute("INSERT INTO project_entries (id, project_id, kind, file_path, created_at) VALUES (?,?,?,?,?)",
-                 (eid, project_id, "voice", rel, now.isoformat()))
+    # Get description from form data or JSON
+    description = None
+    if f is not None and f.filename:
+        # Form data - check for description field
+        description = request.form.get("description")
+    else:
+        # JSON - already parsed as data
+        description = data.get("description")
+    if isinstance(description, str):
+        description = description.strip() or None
+    conn.execute("INSERT INTO project_entries (id, project_id, kind, content, file_path, description, created_at) VALUES (?,?,?,?,?,?,?)",
+                 (eid, project_id, "voice", description, rel, description, now.isoformat()))
     conn.commit()
     conn.close()
-    return jsonify({"id": eid, "kind": "voice", "url": "/" + rel, "created_at": now.isoformat()}), 201
+    return jsonify({"id": eid, "kind": "voice", "url": "/" + rel, "content": description, "created_at": now.isoformat()}), 201
 
 
 @app.route("/api/project-entries/<entry_id>", methods=["DELETE"])
@@ -437,6 +475,32 @@ def delete_project_entry(entry_id):
     conn.commit()
     conn.close()
     return "", 204
+
+
+@app.route("/api/project-entries/<entry_id>", methods=["PUT"])
+def update_project_entry(entry_id):
+    data = request.get_json(force=True) or {}
+    content = data.get("content")
+    if isinstance(content, str):
+        content = content.strip() or None
+    conn = get_db()
+    conn.execute("UPDATE project_entries SET content=? WHERE id=?", (content, entry_id))
+    conn.commit()
+    conn.close()
+    return jsonify({"id": entry_id, "content": content}), 200
+
+
+@app.route("/api/project-entries/<entry_id>/description", methods=["PUT"])
+def update_project_entry_description(entry_id):
+    data = request.get_json(force=True) or {}
+    description = data.get("description")
+    if isinstance(description, str):
+        description = description.strip() or None
+    conn = get_db()
+    conn.execute("UPDATE project_entries SET description=? WHERE id=?", (description, entry_id))
+    conn.commit()
+    conn.close()
+    return jsonify({"id": entry_id, "description": description}), 200
 
 
 # ---------- map planner (ported from Koa) ----------

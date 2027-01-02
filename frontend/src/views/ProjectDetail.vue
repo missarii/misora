@@ -23,6 +23,19 @@
           <div v-if="e.kind === 'text'" class="task-text" style="white-space:pre-wrap">{{ e.content }}</div>
           <div v-else>
             <div class="task-text">Voice note</div>
+            <!-- Description display/edit -->
+            <div v-if="!editingDescId || editingDescId !== e.id" class="voice-desc-display" style="margin-top:6px">
+              <span v-if="e.description" style="color:var(--text-muted);font-size:13px">{{ e.description }}</span>
+              <span v-else style="color:var(--text-muted);font-size:13px;opacity:.5">No description</span>
+              <button class="icon-btn sm" title="Edit description" @click="editingDescId = e.id; descDraft = e.description || ''" style="margin-left:6px;color:var(--cyan)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+              </button>
+            </div>
+            <div v-else class="voice-desc-edit" style="margin-top:6px;display:flex;gap:6px;align-items:center">
+              <input v-model="descDraft" class="text-input desc-input" placeholder="Enter description…" style="flex:1" @keyup.enter="saveDescription(e)" />
+              <button class="btn-add btn-sm" @click="saveDescription(e)">Save</button>
+              <button class="btn-secondary btn-sm" @click="editingDescId = null">Cancel</button>
+            </div>
             <div style="margin-top:8px">
               <div class="voice-note" style="display:flex;align-items:center;gap:8px">
   <button class="icon-btn play" :title="playingId === e.id && !audioPaused ? 'Pause' : 'Play'" @click="playAudio(e)">
@@ -34,7 +47,7 @@
       </g>
     </svg>
   </button>
-  <button class="icon-btn del" title="Delete" @click="removeEntry(e)">
+  <button class="icon-btn del" title="Delete" @click="confirmRemoveEntry(e)">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
   </button>
   <span v-if="playingId === e.id && !audioPaused" style="font-size:12px;color:var(--cyan)">Playing…</span>
@@ -47,7 +60,7 @@
           <div class="task-meta"><span class="time">{{ new Date(e.created_at).toLocaleString() }}</span></div>
         </div>
         <div class="task-acts">
-          <button class="icon-btn del" title="Delete" @click="removeEntry(e)">
+          <button class="icon-btn del" title="Delete" @click="confirmRemoveEntry(e)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
           </button>
         </div>
@@ -66,12 +79,24 @@
         </div>
       </div>
     </div>
+
+    <!-- Delete confirmation dialog -->
+    <ConfirmDialog
+      v-model:open="confirmDelete.open"
+      title="Delete entry?"
+      message="Are you sure you want to delete this entry? This action cannot be undone."
+      confirm-text="Delete"
+      cancel-text="Cancel"
+      variant="danger"
+      @confirm="executeDelete"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
+import ConfirmDialog from '../components/ConfirmDialog.vue'
 
 const route = useRoute()
 const projectId = route.params.id
@@ -85,6 +110,13 @@ const audioPaused = ref(false)
 let mediaRecorder = null
 let audioChunks = []
 let audioElement = null
+
+// Description editing state
+const editingDescId = ref(null)
+const descDraft = ref('')
+
+// Delete confirmation state
+const confirmDelete = ref({ open: false, entry: null, type: 'entry' })
 
 async function load() {
   const pres = await fetch('/api/projects')
@@ -185,9 +217,28 @@ function seekAudio(entry, event) {
   audioElement.currentTime = percent * audioElement.duration
 }
 
-async function removeEntry(e) {
-  await fetch('/api/project-entries/' + e.id, { method: 'DELETE' })
-  entries.value = entries.value.filter((x) => x.id !== e.id)
+async function saveDescription(entry) {
+  const desc = descDraft.value.trim() || null
+  const res = await fetch('/api/project-entries/' + entry.id + '/description', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ description: desc })
+  })
+  const data = await res.json()
+  entry.description = data.description
+  editingDescId.value = null
+}
+
+function confirmRemoveEntry(e) {
+  confirmDelete.value = { open: true, entry: e, type: 'entry' }
+}
+
+async function executeDelete() {
+  const { entry } = confirmDelete.value
+  if (!entry) return
+  await fetch('/api/project-entries/' + entry.id, { method: 'DELETE' })
+  entries.value = entries.value.filter((x) => x.id !== entry.id)
+  confirmDelete.value = { open: false, entry: null, type: 'entry' }
 }
 
 onMounted(load)

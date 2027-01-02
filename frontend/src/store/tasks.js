@@ -75,6 +75,26 @@ export async function removeVoice(voiceId, taskId) {
   }
 }
 
+export async function updateVoiceDescription(voiceId, description) {
+  const res = await fetch('/api/voices/' + voiceId, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ description })
+  })
+  const updated = await res.json()
+  // Update local state
+  for (const task of state.tasks) {
+    if (task.voices) {
+      const vIdx = task.voices.findIndex(v => v.id === voiceId)
+      if (vIdx !== -1) {
+        task.voices[vIdx] = { ...task.voices[vIdx], ...updated }
+        break
+      }
+    }
+  }
+  return updated
+}
+
 export async function daysSummary(n = 7) {
   const res = await fetch('/api/days?n=' + n)
   return res.json()
